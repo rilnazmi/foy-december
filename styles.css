@@ -28,6 +28,15 @@
   --font-body: "Figtree", system-ui, sans-serif;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --stage-accent: #1f6f6a;
+  /* One continuous page wash — hero / ceremony / finale share this */
+  --page-deep: #14110f;
+  --page-mid: #1c1814;
+  --page-teal: #0f1c1b;
+  --page-bg:
+    radial-gradient(1100px 640px at 50% 8%, rgba(31, 111, 106, 0.38), transparent 58%),
+    radial-gradient(900px 560px at 85% 55%, rgba(232, 184, 74, 0.1), transparent 55%),
+    radial-gradient(800px 520px at 12% 78%, rgba(212, 85, 58, 0.12), transparent 52%),
+    linear-gradient(180deg, var(--page-deep) 0%, var(--page-mid) 42%, #121816 72%, var(--page-teal) 100%);
 }
 
 *,
@@ -46,9 +55,67 @@ body {
   font-family: var(--font-body);
   font-size: 1.05rem;
   line-height: 1.55;
-  background: #14110f;
+  background: var(--page-deep);
   min-height: 100vh;
   overflow-x: hidden;
+}
+
+/* Fixed wash + aurora so hero / ceremony / finale share one backdrop */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background: var(--page-bg);
+}
+
+.page-atmosphere {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.page-atmosphere::before {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  background:
+    radial-gradient(circle at 30% 40%, rgba(31, 111, 106, 0.55), transparent 42%),
+    radial-gradient(circle at 70% 30%, rgba(232, 184, 74, 0.28), transparent 38%),
+    radial-gradient(circle at 55% 75%, rgba(212, 85, 58, 0.32), transparent 40%);
+  animation: aurora-shift 18s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.page-atmosphere::after {
+  content: "";
+  position: absolute;
+  inset: -20%;
+  background:
+    radial-gradient(circle at 80% 60%, rgba(255, 248, 242, 0.08), transparent 28%),
+    radial-gradient(circle at 15% 70%, rgba(31, 111, 106, 0.25), transparent 32%);
+  animation: aurora-shift-alt 22s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+body:has(.ceremony[data-mode="foy"]) .page-atmosphere::before,
+body:has(.ceremony[data-mode="foy-intro"]) .page-atmosphere::before,
+body:has(.ceremony[data-mode="ready"]) .page-atmosphere::before,
+body:has(.ceremony[data-mode="locked"]) .page-atmosphere::before {
+  background:
+    radial-gradient(circle at 30% 40%, rgba(232, 184, 74, 0.4), transparent 42%),
+    radial-gradient(circle at 70% 30%, rgba(212, 85, 58, 0.26), transparent 38%),
+    radial-gradient(circle at 55% 75%, rgba(31, 111, 106, 0.28), transparent 40%);
+}
+
+body:has(.ceremony[data-mode="foy"]) .page-atmosphere .spot-a,
+body:has(.ceremony[data-mode="foy-intro"]) .page-atmosphere .spot-a,
+body:has(.ceremony[data-mode="ready"]) .page-atmosphere .spot-a,
+body:has(.ceremony[data-mode="locked"]) .page-atmosphere .spot-a {
+  background: rgba(232, 184, 74, 0.42);
 }
 
 img {
@@ -102,9 +169,7 @@ body.is-locked #app {
   place-items: center;
   padding: clamp(1.5rem, 5vw, 3rem);
   color: #fff8f2;
-  background:
-    radial-gradient(900px 500px at 50% -10%, rgba(31, 111, 106, 0.45), transparent 60%),
-    linear-gradient(160deg, #14110f 0%, #1c1814 40%, #0f1c1b 100%);
+  background: var(--page-bg);
   overflow: auto;
 }
 
@@ -342,7 +407,6 @@ body.is-locked #app {
 /* Shared Wrapped-style slides (hero + prize) */
 .slide {
   position: relative;
-  isolation: isolate;
   min-height: 100vh;
   min-height: 100dvh;
   display: grid;
@@ -350,13 +414,11 @@ body.is-locked #app {
   padding: clamp(2.5rem, 8vw, 5rem) clamp(1.25rem, 4vw, 3rem);
   color: #fff8f2;
   overflow: hidden;
-  background:
-    radial-gradient(900px 500px at 50% -10%, rgba(31, 111, 106, 0.45), transparent 60%),
-    linear-gradient(160deg, #14110f 0%, #1c1814 40%, #0f1c1b 100%);
+  background: transparent;
 }
 
-.slide-atmosphere,
-.ceremony-atmosphere {
+/* Gate keeps its own atmosphere (fullscreen overlay) */
+.gate .slide-atmosphere {
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -364,8 +426,6 @@ body.is-locked #app {
   overflow: hidden;
 }
 
-.slide-atmosphere::before,
-.ceremony-atmosphere::before,
 .gate .slide-atmosphere::before {
   content: "";
   position: absolute;
@@ -378,15 +438,6 @@ body.is-locked #app {
   will-change: transform;
 }
 
-.finale-atmosphere::before {
-  background:
-    radial-gradient(circle at 35% 35%, rgba(232, 184, 74, 0.45), transparent 42%),
-    radial-gradient(circle at 75% 25%, rgba(212, 85, 58, 0.3), transparent 38%),
-    radial-gradient(circle at 50% 80%, rgba(31, 111, 106, 0.28), transparent 40%);
-}
-
-.slide-atmosphere::after,
-.ceremony-atmosphere::after,
 .gate .slide-atmosphere::after {
   content: "";
   position: absolute;
@@ -612,24 +663,9 @@ body.is-locked #app {
   color: var(--ink);
 }
 
-/* FOY prize slide */
+/* FOY prize slide — same continuous wash as hero/ceremony */
 .finale {
-  background:
-    radial-gradient(700px 420px at 70% 10%, rgba(232, 184, 74, 0.35), transparent 55%),
-    radial-gradient(600px 400px at 20% 80%, rgba(212, 85, 58, 0.22), transparent 50%),
-    linear-gradient(160deg, #1a1208 0%, #24180e 45%, #0f1a18 100%);
-}
-
-.finale-atmosphere .spot-a {
-  background: rgba(232, 184, 74, 0.45);
-}
-
-.finale-atmosphere .spot-b {
-  background: rgba(212, 85, 58, 0.35);
-}
-
-.finale-atmosphere .spot-c {
-  background: rgba(31, 111, 106, 0.3);
+  background: transparent;
 }
 
 .finale-title {
@@ -700,10 +736,7 @@ body.is-locked #app {
 }
 
 .results {
-  background:
-    radial-gradient(700px 420px at 70% 10%, rgba(232, 184, 74, 0.35), transparent 55%),
-    radial-gradient(600px 400px at 20% 80%, rgba(212, 85, 58, 0.22), transparent 50%),
-    linear-gradient(160deg, #1a1208 0%, #24180e 45%, #0f1a18 100%);
+  background: transparent;
 }
 
 .results[hidden],
@@ -900,18 +933,14 @@ body.is-locked #app {
    ========================= */
 .ceremony {
   position: relative;
-  isolation: isolate;
   min-height: 100vh;
   min-height: 100dvh;
   display: grid;
   grid-template-rows: auto 1fr;
   padding: 1.5rem clamp(1rem, 3vw, 2rem) 2rem;
   color: #fff8f2;
-  background:
-    radial-gradient(900px 500px at 50% -10%, color-mix(in srgb, var(--stage-accent) 55%, transparent), transparent 60%),
-    linear-gradient(160deg, #14110f 0%, #1c1814 40%, #0f1c1b 100%);
+  background: transparent;
   overflow: hidden;
-  transition: background 0.6s var(--ease);
 }
 
 .ceremony-content {
@@ -921,11 +950,25 @@ body.is-locked #app {
 }
 
 .ceremony.is-sealed .ceremony-content {
-  filter: blur(14px);
-  opacity: 0.28;
-  transform: scale(1.02);
+  filter: blur(18px);
+  opacity: 0.18;
   pointer-events: none;
   user-select: none;
+  /* Soft falloff so the sealed preview doesn’t draw a hard section edge */
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    transparent 0%,
+    #000 16%,
+    #000 84%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    180deg,
+    transparent 0%,
+    #000 16%,
+    #000 84%,
+    transparent 100%
+  );
 }
 
 .ceremony-lock {
@@ -935,8 +978,7 @@ body.is-locked #app {
   display: grid;
   place-items: center;
   padding: clamp(1.5rem, 5vw, 3rem);
-  background: rgba(10, 8, 6, 0.55);
-  backdrop-filter: blur(6px);
+  background: transparent;
 }
 
 .ceremony-lock[hidden] {
@@ -1013,16 +1055,6 @@ body.is-locked #app {
   color: var(--ink);
 }
 
-.ceremony[data-mode="foy"],
-.ceremony[data-mode="foy-intro"],
-.ceremony[data-mode="ready"],
-.ceremony[data-mode="locked"] {
-  background:
-    radial-gradient(700px 420px at 70% 10%, rgba(232, 184, 74, 0.35), transparent 55%),
-    radial-gradient(600px 400px at 20% 80%, rgba(212, 85, 58, 0.2), transparent 50%),
-    linear-gradient(160deg, #1a1208 0%, #24180e 45%, #0f1a18 100%);
-}
-
 .spot {
   position: absolute;
   border-radius: 50%;
@@ -1058,7 +1090,7 @@ body.is-locked #app {
   animation: spot-drift-c 20s ease-in-out infinite alternate;
 }
 
-.slide .spot-a,
+.page-atmosphere .spot-a,
 .gate .spot-a {
   background: rgba(31, 111, 106, 0.55);
 }
@@ -1175,15 +1207,7 @@ body.is-locked #app {
   color: rgba(255, 248, 242, 0.78);
 }
 
-/* FOY epic finale stage */
-.ceremony[data-mode="foy"],
-.ceremony[data-mode="foy-intro"] {
-  background:
-    radial-gradient(720px 460px at 50% 0%, rgba(232, 184, 74, 0.42), transparent 55%),
-    radial-gradient(520px 380px at 15% 85%, rgba(212, 85, 58, 0.28), transparent 50%),
-    radial-gradient(480px 320px at 90% 70%, rgba(31, 111, 106, 0.22), transparent 45%),
-    linear-gradient(165deg, #1c1408 0%, #2a1c0c 40%, #0f1614 100%);
-}
+/* FOY epic stage — no separate page wash; atmosphere handles warmth */
 
 .ceremony[data-mode="summary"] .trophy-reel {
   gap: 0.4rem;
@@ -1975,10 +1999,8 @@ body.is-locked #app {
   .stage-enter,
   .reel-item,
   .spot,
-  .slide-atmosphere::before,
-  .slide-atmosphere::after,
-  .ceremony-atmosphere::before,
-  .ceremony-atmosphere::after,
+  .page-atmosphere::before,
+  .page-atmosphere::after,
   .gate .slide-atmosphere::before,
   .gate .slide-atmosphere::after,
   .foy-burst,
