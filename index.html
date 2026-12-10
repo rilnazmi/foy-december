@@ -111,6 +111,10 @@
       </div>
       <div class="hero-cta">
         <a class="btn" href="#ceremony">Start your Wrapped</a>
+        <a class="hero-reveal-link" id="hero-reveal-link" href="#results" hidden>
+          <span class="hero-reveal-link-label">Reveal day</span>
+          <span class="hero-reveal-link-meta" id="hero-reveal-link-meta">—</span>
+        </a>
       </div>
     </section>
 
@@ -182,21 +186,50 @@
           </p>
         </div>
         <a class="btn" href="#ceremony">Back to voting</a>
-        <a class="btn btn-ghost finale-results-link" href="#results" hidden>See results</a>
-      </div>
-    </section>
-
-    <section class="slide results" id="results" hidden>
-      <div class="slide-inner results-inner">
-        <p class="slide-year">Circle verdict</p>
-        <h2 class="finale-title">The reveal</h2>
-        <div id="results-panel" class="results-panel" aria-live="polite">
-          <p class="results-loading">Checking the vault…</p>
-        </div>
-        <a class="btn" href="#ceremony">Back to voting</a>
+        <a class="btn btn-ghost finale-results-link" href="#results" hidden>Reveal day</a>
       </div>
     </section>
   </main>
+
+  <div class="crown-night" id="results" hidden data-crown-view="locked" role="dialog" aria-modal="true" aria-labelledby="crown-landing-title">
+    <div class="crown-wash" aria-hidden="true"></div>
+
+    <button type="button" class="crown-back" id="crown-back" data-close-reveal>
+      ← Back to FOY
+    </button>
+
+    <div class="crown-landing" id="crown-landing">
+      <p class="crown-brand">FOY</p>
+      <h1 class="crown-landing-title" id="crown-landing-title">The night of crowns.</h1>
+      <p class="crown-landing-lede" id="crown-landing-lede">
+        Checking the vault…
+      </p>
+      <div class="crown-countdown" id="crown-countdown" hidden>
+        <p class="crown-countdown-label">Reveal day</p>
+        <p class="crown-countdown-digits" id="crown-countdown-digits">—</p>
+      </div>
+      <div class="crown-landing-actions" id="crown-landing-actions" hidden>
+        <button type="button" class="btn crown-start" id="crown-start">
+          Begin the reveal
+        </button>
+      </div>
+      <p class="crown-landing-meta" id="crown-landing-meta" hidden></p>
+    </div>
+
+    <div class="crown-stage" id="crown-stage" hidden aria-live="polite">
+      <!-- sequential award / FOY cards injected by app.js -->
+    </div>
+
+    <div class="crown-curtain" id="crown-curtain" hidden>
+      <p class="crown-curtain-kicker">Curtain call</p>
+      <h2 class="crown-curtain-title">The circle, crowned.</h2>
+      <ol class="crown-curtain-reel" id="crown-curtain-reel"></ol>
+      <div class="crown-curtain-actions">
+        <button type="button" class="btn" id="crown-replay">Replay the night</button>
+        <button type="button" class="btn btn-ghost" data-close-reveal>Back to FOY</button>
+      </div>
+    </div>
+  </div>
 
   <script src="config.js"></script>
   <script src="supabase-client.js"></script>

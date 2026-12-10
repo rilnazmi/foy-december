@@ -114,7 +114,8 @@ const FOY = {
 const STORAGE_KEY = "foy-ceremony-v10";
 const TERMS_KEY = "foy-terms-v5";
 /** Official crowns unlock (Asia/Kuala_Lumpur), matches get_reveal in schema.sql */
-const REVEAL_DATE = "2026-12-27";
+const REVEAL_DATE = "2026-12-11";
+const REVEAL_AT_MS = Date.parse("2026-12-11T00:00:00+08:00");
 
 const state = {
   voter: null,
@@ -167,20 +168,143 @@ function isRevealUnlocked() {
   return todayInKualaLumpur() >= REVEAL_DATE;
 }
 
+let crownCountdownTimer = null;
+let heroRevealTimer = null;
+
+function formatCountdown(ms) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const days = Math.floor(total / 86400);
+  const hours = Math.floor((total % 86400) / 3600);
+  const mins = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  const pad = (n) => String(n).padStart(2, "0");
+  if (days > 0) return `${days}d ${pad(hours)}h ${pad(mins)}m ${pad(secs)}s`;
+  return `${pad(hours)}h ${pad(mins)}m ${pad(secs)}s`;
+}
+
+function stopCrownCountdown() {
+  clearInterval(crownCountdownTimer);
+  crownCountdownTimer = null;
+}
+
+function startCrownCountdown() {
+  const countdown = document.getElementById("crown-countdown");
+  const digits = document.getElementById("crown-countdown-digits");
+  if (!countdown) return;
+
+  stopCrownCountdown();
+  countdown.hidden = false;
+
+  const tick = () => {
+    const left = REVEAL_AT_MS - Date.now();
+    if (left <= 0) {
+      stopCrownCountdown();
+      syncRevealVisibility();
+      loadResultsPanel();
+      return;
+    }
+    if (digits) digits.textContent = formatCountdown(left);
+  };
+
+  tick();
+  crownCountdownTimer = setInterval(tick, 1000);
+}
+
+function canAccessReveal() {
+  return Boolean(state.submitted);
+}
+
+function syncHeroRevealLink() {
+  const link = document.getElementById("hero-reveal-link");
+  const meta = document.getElementById("hero-reveal-link-meta");
+  if (!link || !meta) return;
+
+  clearInterval(heroRevealTimer);
+  heroRevealTimer = null;
+
+  if (!canAccessReveal()) {
+    link.hidden = true;
+    return;
+  }
+
+  link.hidden = false;
+
+  if (isRevealUnlocked()) {
+    meta.textContent = "Open crowns →";
+    return;
+  }
+
+  const tick = () => {
+    const left = REVEAL_AT_MS - Date.now();
+    if (left <= 0) {
+      clearInterval(heroRevealTimer);
+      heroRevealTimer = null;
+      syncRevealVisibility();
+      return;
+    }
+    meta.textContent = formatCountdown(left);
+  };
+
+  tick();
+  heroRevealTimer = setInterval(tick, 1000);
+}
+
 function syncRevealVisibility() {
   const unlocked = isRevealUnlocked();
+  const voted = canAccessReveal();
   document.body.classList.toggle("is-reveal-day", unlocked);
 
-  const results = document.getElementById("results");
-  if (results) results.hidden = !unlocked;
-
   document.querySelectorAll(".finale-results-link, [data-reveal-link]").forEach((el) => {
-    el.hidden = !unlocked;
+    el.hidden = !voted;
   });
 
-  if (!unlocked && window.location.hash === "#results") {
+  syncHeroRevealLink();
+
+  if (!voted && isRevealPageOpen()) closeRevealPage();
+}
+
+function isRevealPageOpen() {
+  const results = document.getElementById("results");
+  return Boolean(results && !results.hidden);
+}
+
+function openRevealPage({ syncHash = true } = {}) {
+  const results = document.getElementById("results");
+  const app = document.getElementById("app");
+  if (!results || !canAccessReveal()) return;
+
+  results.hidden = false;
+  document.body.classList.add("is-reveal-page", "is-crown-night");
+  if (app && !document.body.classList.contains("is-locked")) {
+    app.setAttribute("inert", "");
+  }
+  if (syncHash && window.location.hash !== "#results") {
+    history.pushState(null, "", "#results");
+  }
+  loadResultsPanel();
+  window.scrollTo(0, 0);
+}
+
+function closeRevealPage({ syncHash = true } = {}) {
+  const results = document.getElementById("results");
+  const app = document.getElementById("app");
+  if (!results) return;
+
+  results.hidden = true;
+  document.body.classList.remove("is-reveal-page", "is-crown-night");
+  clearCrownAdvance();
+  stopCrownCountdown();
+  if (app && !document.body.classList.contains("is-locked")) {
+    app.removeAttribute("inert");
+  }
+  if (syncHash && window.location.hash === "#results") {
     history.replaceState(null, "", window.location.pathname + window.location.search);
   }
+}
+
+function syncRevealPageFromHash() {
+  if (window.location.hash === "#results") openRevealPage({ syncHash: false });
+  else if (isRevealPageOpen()) closeRevealPage({ syncHash: false });
 }
 
 function initials(name) {
@@ -607,6 +731,11 @@ function renderDone() {
     })
     .join("");
 
+  const foyActions = state.submitted
+    ? `<a class="btn stage-cta done-foy-seal" href="#results" data-reveal-link>Reveal day →</a>`
+    : `<button type="button" class="btn stage-cta done-foy-seal" data-action="submit">Seal the ballot</button>
+       <button type="button" class="text-btn done-foy-edit" data-action="back">← Edit last</button>`;
+
   const foyPortrait = foyFriend
     ? `
       <aside class="done-foy" aria-label="Friend of the Year · ${foyFriend.name}">
@@ -620,8 +749,24 @@ function renderDone() {
         </div>
         <p class="done-foy-name">${foyFriend.name}</p>
         <p class="done-foy-note">Dinner on the crew · 27 Dec</p>
+        <p class="stage-seal-status" id="seal-status" hidden></p>
+        <div class="done-foy-actions">
+          ${foyActions}
+        </div>
       </aside>
     `
+    : "";
+
+  const fallbackActions = !foyFriend
+    ? state.submitted
+      ? `<div class="stage-nav stage-nav-row">
+          <a class="btn stage-cta" href="#results" data-reveal-link>Reveal day →</a>
+        </div>`
+      : `<div class="stage-nav stage-nav-row">
+          <button type="button" class="btn btn-ghost" data-action="back">← Edit last</button>
+          <button type="button" class="btn stage-cta" data-action="submit">Seal the ballot</button>
+        </div>
+        <p class="stage-seal-status" id="seal-status" hidden></p>`
     : "";
 
   els.stage.innerHTML = `
@@ -636,25 +781,11 @@ function renderDone() {
               : "Review the crowns, then seal the ballot to the vault. Reveal day: 27 December."
           }
         </p>
-        <p class="stage-seal-status" id="seal-status" hidden></p>
         <div class="done-split${foyFriend ? " has-foy" : ""}">
           <ol class="trophy-reel">${reel}</ol>
           ${foyPortrait}
         </div>
-        ${
-          state.submitted
-            ? isRevealUnlocked()
-              ? `<div class="stage-nav stage-nav-row">
-                  <a class="btn stage-cta" href="#results" data-reveal-link>See the reveal →</a>
-                </div>`
-              : `<div class="stage-nav stage-nav-row">
-                  <p class="announce-chip">Reveal unlocks 27 December</p>
-                </div>`
-            : `<div class="stage-nav stage-nav-row">
-                <button type="button" class="btn btn-ghost" data-action="back">← Edit last</button>
-                <button type="button" class="btn stage-cta" data-action="submit">Seal the ballot</button>
-              </div>`
-        }
+        ${fallbackActions}
       </div>
     </div>
   `;
@@ -704,93 +835,333 @@ function setSealStatus(message, tone = "info") {
   el.dataset.tone = tone;
 }
 
-function renderResultsLocked(payload) {
-  const count = payload?.ballot_count ?? 0;
+/** Fixed award order for crown night (not the voter's shuffle). */
+function crownCatalog() {
+  return [...AWARDS, FOY];
+}
+
+let crownPayload = null;
+let crownQueue = [];
+let crownIndex = 0;
+let crownAdvanceTimer = null;
+let crownWired = false;
+let crownFoyIntroShown = false;
+const CROWN_REVIEW_MS = 6500;
+const CROWN_FOY_REVIEW_MS = 9000;
+const CROWN_FOY_INTRO_MS = 7000;
+
+function crownEls() {
+  return {
+    root: document.getElementById("results"),
+    landing: document.getElementById("crown-landing"),
+    lede: document.getElementById("crown-landing-lede"),
+    actions: document.getElementById("crown-landing-actions"),
+    meta: document.getElementById("crown-landing-meta"),
+    start: document.getElementById("crown-start"),
+    stage: document.getElementById("crown-stage"),
+    curtain: document.getElementById("crown-curtain"),
+    reel: document.getElementById("crown-curtain-reel"),
+    replay: document.getElementById("crown-replay"),
+  };
+}
+
+function setCrownView(view) {
+  const { root, landing, stage, curtain } = crownEls();
+  if (!root) return;
+  root.dataset.crownView = view;
+  if (!root.hidden) document.body.classList.add("is-crown-night");
+  if (landing) landing.hidden = view !== "landing" && view !== "locked";
+  if (stage) stage.hidden = view !== "stage";
+  if (curtain) curtain.hidden = view !== "curtain";
+}
+
+function clearCrownAdvance() {
+  clearTimeout(crownAdvanceTimer);
+  crownAdvanceTimer = null;
+}
+
+function winnerEntry(awardId) {
+  return crownPayload?.winners?.[awardId] || null;
+}
+
+function renderCrownPortrait(leaders) {
+  if (!leaders?.length) {
+    return `<div class="crown-portrait is-empty"><span>?</span></div>`;
+  }
+  if (leaders.length > 1) {
+    return `
+      <div class="crown-portrait is-tie">
+        ${leaders
+          .slice(0, 3)
+          .map((l) => {
+            const f = friendByName(l.name);
+            return f?.photo
+              ? `<img src="${f.photo}" alt="" />`
+              : `<span class="crown-portrait-fallback" style="--hue:${f?.hue ?? 30}">${initials(l.name)}</span>`;
+          })
+          .join("")}
+      </div>
+    `;
+  }
+  const f = friendByName(leaders[0].name);
+  if (f?.photo) {
+    return `<div class="crown-portrait"><img src="${f.photo}" alt="${f.name}" /></div>`;
+  }
   return `
-    <div class="results-locked">
-      <p class="announce-chip">Locked until 27 December</p>
-      <p class="results-copy">
-        Ballots stay sealed. ${count} ${count === 1 ? "vote" : "votes"} in the vault so far.
-        Come back on 27 December for the crowns.
-      </p>
+    <div class="crown-portrait">
+      <span class="crown-portrait-fallback" style="--hue:${f?.hue ?? 30}">${initials(leaders[0].name)}</span>
     </div>
   `;
 }
 
-function renderResultsWinners(payload) {
-  const winners = payload?.winners || {};
-  const catalog = awardCatalog();
-  const items = catalog
-    .map((award) => {
-      const entry = winners[award.id];
-      if (!entry) {
-        return `
-          <li class="results-item${award.isFoy ? " is-foy" : ""}">
-            <span class="results-award">${award.title}</span>
-            <span class="results-winner">No votes</span>
-          </li>
-        `;
+function renderCrownCard(award, index, total) {
+  const entry = winnerEntry(award.id);
+  const leaders = entry?.leaders || [];
+  const names = leaders.map((l) => l.name).join(" · ") || "No votes";
+  const votes = entry?.votes ?? 0;
+  const epic = Boolean(award.isFoy);
+  const progress = `${index + 1} / ${total}`;
+
+  return `
+    <article class="crown-card${epic ? " is-foy" : ""}" data-crown-card>
+      <div class="crown-card-burst" aria-hidden="true"></div>
+      <p class="crown-card-progress">${progress}</p>
+      <p class="crown-card-kicker">${epic ? "The grand prize" : "And the award goes to"}</p>
+      <p class="crown-card-award">${award.title}${entry?.tie ? " · tie" : ""}</p>
+      ${renderCrownPortrait(leaders)}
+      <h2 class="crown-card-name">${names}</h2>
+      ${
+        epic
+          ? `<p class="crown-card-script">Dinner on the crew. They eat free.</p>`
+          : `<p class="crown-card-votes">${votes} ${votes === 1 ? "vote" : "votes"} sealed</p>`
       }
-      const leaders = entry.leaders || [];
-      const names = leaders.map((l) => l.name).join(" · ");
+      <p class="crown-card-skip">Tap to continue</p>
+    </article>
+  `;
+}
+
+function renderCrownFoyIntro() {
+  return `
+    <article class="crown-card is-foy is-foy-intro" data-crown-card data-crown-foy-intro>
+      <div class="crown-card-burst" aria-hidden="true"></div>
+      <p class="crown-card-progress">Final award</p>
+      <p class="crown-card-kicker">Intermission · One last crown</p>
+      <p class="crown-card-award">Friend of the Year</p>
+      <p class="crown-card-script">Not a roast. The friend you’re willing to buy dinner for.</p>
+      <p class="crown-card-votes">Winner eats free. The circle pays.</p>
+      <p class="crown-card-skip">Tap to reveal FOY</p>
+    </article>
+  `;
+}
+
+function bindCrownAdvance(stage, onAdvance, delayMs) {
+  clearCrownAdvance();
+  stage.onclick = (e) => {
+    if (e.target.closest("a, button")) return;
+    onAdvance();
+  };
+  crownAdvanceTimer = setTimeout(onAdvance, delayMs);
+}
+
+function showCrownFoyIntro(index) {
+  const { stage } = crownEls();
+  if (!stage) return;
+
+  clearCrownAdvance();
+  crownIndex = index;
+  crownFoyIntroShown = true;
+  setCrownView("stage");
+  stage.innerHTML = renderCrownFoyIntro();
+
+  const card = stage.querySelector("[data-crown-card]");
+  requestAnimationFrame(() => card?.classList.add("is-in"));
+
+  const advance = () => {
+    if (crownIndex !== index) return;
+    clearCrownAdvance();
+    card?.classList.remove("is-in");
+    card?.classList.add("is-out");
+    setTimeout(() => showCrownCard(index), 320);
+  };
+
+  bindCrownAdvance(stage, advance, CROWN_FOY_INTRO_MS);
+}
+
+function showCrownCard(index) {
+  const { stage } = crownEls();
+  if (!stage || !crownQueue.length) return;
+
+  clearCrownAdvance();
+  crownIndex = index;
+  const award = crownQueue[index];
+  const epic = Boolean(award.isFoy);
+
+  if (epic && !crownFoyIntroShown) {
+    showCrownFoyIntro(index);
+    return;
+  }
+
+  setCrownView("stage");
+  stage.innerHTML = renderCrownCard(award, index, crownQueue.length);
+
+  const card = stage.querySelector("[data-crown-card]");
+  requestAnimationFrame(() => card?.classList.add("is-in"));
+
+  const advance = () => {
+    if (crownIndex !== index) return;
+    goNextCrown();
+  };
+
+  bindCrownAdvance(stage, advance, epic ? CROWN_FOY_REVIEW_MS : CROWN_REVIEW_MS);
+}
+
+function goNextCrown() {
+  clearCrownAdvance();
+  const { stage } = crownEls();
+  const card = stage?.querySelector("[data-crown-card]");
+  if (card) {
+    card.classList.remove("is-in");
+    card.classList.add("is-out");
+  }
+
+  const next = crownIndex + 1;
+  setTimeout(() => {
+    if (next >= crownQueue.length) {
+      showCrownCurtain();
+      return;
+    }
+    showCrownCard(next);
+  }, 320);
+}
+
+function showCrownCurtain() {
+  const { reel } = crownEls();
+  setCrownView("curtain");
+  if (!reel) return;
+
+  reel.innerHTML = crownQueue
+    .map((award) => {
+      const entry = winnerEntry(award.id);
+      const leaders = entry?.leaders || [];
+      const names = leaders.map((l) => l.name).join(" · ") || "—";
       const friend = leaders.length === 1 ? friendByName(leaders[0].name) : null;
-      const votes = entry.votes;
       return `
-        <li class="results-item${award.isFoy ? " is-foy" : ""}">
-          <span class="results-award">${award.title}${entry.tie ? " · tie" : ""}</span>
-          <span class="results-winner">
+        <li class="crown-curtain-item${award.isFoy ? " is-foy" : ""}">
+          <span class="crown-curtain-award">${award.title}</span>
+          <span class="crown-curtain-winner">
             ${
               friend?.photo
-                ? `<img class="reel-avatar reel-avatar-photo" src="${friend.photo}" alt="" />`
+                ? `<img class="crown-curtain-avatar" src="${friend.photo}" alt="" />`
                 : leaders.length === 1
-                  ? `<span class="reel-avatar" style="background: hsl(${friend?.hue ?? 30} 48% 38%)">${initials(names)}</span>`
+                  ? `<span class="crown-curtain-avatar is-fallback" style="--hue:${friend?.hue ?? 30}">${initials(names)}</span>`
                   : ""
             }
             ${names}
-            <span class="results-votes">${votes} ${votes === 1 ? "vote" : "votes"}</span>
           </span>
         </li>
       `;
     })
     .join("");
+}
 
-  return `
-    <p class="announce-chip">Unlocked · ${payload.ballot_count || 0} ballots</p>
-    <ol class="results-reel">${items}</ol>
-  `;
+function startCrownSequence() {
+  if (!crownPayload?.unlocked) return;
+  crownQueue = crownCatalog();
+  crownIndex = 0;
+  crownFoyIntroShown = false;
+  showCrownCard(0);
+}
+
+function wireCrownNight() {
+  if (crownWired) return;
+  crownWired = true;
+  const { start, replay } = crownEls();
+  start?.addEventListener("click", startCrownSequence);
+  replay?.addEventListener("click", startCrownSequence);
+  document.querySelectorAll("[data-close-reveal]").forEach((el) => {
+    el.addEventListener("click", () => closeRevealPage());
+  });
+}
+
+function renderCrownLanding(payload) {
+  const { lede, actions, meta, start } = crownEls();
+  const countdown = document.getElementById("crown-countdown");
+  const count = payload?.ballot_count ?? 0;
+
+  if (!payload?.unlocked) {
+    setCrownView("locked");
+    if (lede) {
+      lede.textContent =
+        count > 0
+          ? `${count} ${count === 1 ? "ballot" : "ballots"} sealed. Crowns unlock 27 December.`
+          : "Ballots stay sealed. Crowns unlock 27 December.";
+    }
+    if (actions) actions.hidden = true;
+    if (meta) meta.hidden = true;
+    startCrownCountdown();
+    return;
+  }
+
+  stopCrownCountdown();
+  if (countdown) countdown.hidden = true;
+  setCrownView("landing");
+  if (lede) {
+    lede.textContent = "Fourteen awards. One Friend of the Year. Every crown, from the vault.";
+  }
+  if (actions) actions.hidden = false;
+  if (meta) {
+    meta.hidden = false;
+    meta.textContent = `${count} ${count === 1 ? "ballot" : "ballots"} in the vault`;
+  }
+  if (start) start.disabled = false;
 }
 
 async function loadResultsPanel() {
-  const panel = document.getElementById("results-panel");
-  if (!panel) return;
+  const { root, lede, actions } = crownEls();
+  if (!root || root.hidden) return;
 
+  wireCrownNight();
   syncRevealVisibility();
+  clearCrownAdvance();
+
+  const countdown = document.getElementById("crown-countdown");
+
   if (!isRevealUnlocked()) {
-    panel.innerHTML = "";
+    setCrownView("locked");
+    if (lede) lede.textContent = "Crowns unlock 27 December.";
+    if (actions) actions.hidden = true;
+    if (document.getElementById("crown-landing-meta")) {
+      document.getElementById("crown-landing-meta").hidden = true;
+    }
+    startCrownCountdown();
     return;
   }
+
+  stopCrownCountdown();
+  if (countdown) countdown.hidden = true;
 
   if (!window.FoyApi?.isConfigured()) {
-    panel.innerHTML = `
-      <div class="results-locked">
-        <p class="results-copy">Vault not connected yet. Add your Supabase URL and anon key in <code>config.js</code>.</p>
-      </div>
-    `;
+    setCrownView("locked");
+    if (lede) {
+      lede.textContent = "Vault not connected yet. Add your Supabase URL and anon key in config.js.";
+    }
+    if (actions) actions.hidden = true;
     return;
   }
 
-  panel.innerHTML = `<p class="results-loading">Checking the vault…</p>`;
+  setCrownView("landing");
+  if (lede) lede.textContent = "Checking the vault…";
+  if (actions) actions.hidden = true;
+
   try {
-    const payload = await window.FoyApi.getReveal();
-    panel.innerHTML = payload?.unlocked
-      ? renderResultsWinners(payload)
-      : renderResultsLocked(payload);
+    crownPayload = await window.FoyApi.getReveal();
+    renderCrownLanding(crownPayload);
   } catch (err) {
-    panel.innerHTML = `
-      <div class="results-locked">
-        <p class="results-copy">Couldn’t reach the vault. ${err.message || "Try again soon."}</p>
-      </div>
-    `;
+    setCrownView("locked");
+    if (lede) {
+      lede.textContent = `Couldn’t reach the vault. ${err.message || "Try again soon."}`;
+    }
+    if (actions) actions.hidden = true;
   }
 }
 
@@ -1008,6 +1379,7 @@ els.stage.addEventListener("click", async (e) => {
       state.step = doneStep();
       saveState();
       renderCeremony();
+      syncRevealVisibility();
       setSealStatus("Sealed in the vault. Reveal unlocks 27 December.", "ok");
     } catch (err) {
       const already =
@@ -1018,6 +1390,7 @@ els.stage.addEventListener("click", async (e) => {
         state.step = doneStep();
         saveState();
         renderCeremony();
+        syncRevealVisibility();
         setSealStatus("This email already sealed a ballot.", "ok");
       } else {
         submitBtn.disabled = false;
@@ -1120,11 +1493,7 @@ async function unlockApp() {
   syncCeremonyLock();
   syncRevealVisibility();
   renderCeremony();
-  loadResultsPanel();
-
-  if (window.location.hash && !(isRevealUnlocked() && window.location.hash === "#results")) {
-    history.replaceState(null, "", window.location.pathname + window.location.search);
-  }
+  syncRevealPageFromHash();
   window.scrollTo(0, 0);
 }
 
@@ -1156,10 +1525,7 @@ async function initGate() {
     syncCeremonyLock();
     syncRevealVisibility();
     renderCeremony();
-    loadResultsPanel();
-    if (window.location.hash && !(isRevealUnlocked() && window.location.hash === "#results")) {
-      history.replaceState(null, "", window.location.pathname + window.location.search);
-    }
+    syncRevealPageFromHash();
     window.scrollTo(0, 0);
     return;
   }
@@ -1254,14 +1620,17 @@ function initHeroType() {
 initHeroType();
 
 syncRevealVisibility();
+syncRevealPageFromHash();
 
 window.addEventListener("hashchange", () => {
-  if (!isRevealUnlocked()) {
-    if (window.location.hash === "#results") {
-      history.replaceState(null, "", window.location.pathname + window.location.search);
-    }
-    return;
-  }
-  if (window.location.hash === "#results") loadResultsPanel();
+  syncRevealPageFromHash();
+});
+
+document.addEventListener("click", (e) => {
+  const revealLink = e.target.closest('a[href="#results"], [data-reveal-link]');
+  if (!revealLink) return;
+  e.preventDefault();
+  if (!canAccessReveal()) return;
+  openRevealPage();
 });
 
