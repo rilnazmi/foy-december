@@ -47,16 +47,31 @@ create policy "ballots_no_delete" on public.ballots
   for delete to anon, authenticated
   using (false);
 
+-- Allowlist check must be security definer: anon cannot SELECT allowlist
+-- (RLS + missing GRANT), so a plain EXISTS in the insert policy fails.
+create or replace function public.is_allowlisted(p_email text)
+returns boolean
+language sql
+security definer
+set search_path = public
+stable
+as $$
+  select exists (
+    select 1 from public.allowlist a
+    where lower(a.email) = lower(trim(p_email))
+  );
+$$;
+
+revoke all on function public.is_allowlisted(text) from public;
+grant execute on function public.is_allowlisted(text) to anon, authenticated;
+
 -- Insert only allowlisted emails, one ballot each (unique email enforces once)
 drop policy if exists "ballots_insert_allowlisted" on public.ballots;
 create policy "ballots_insert_allowlisted" on public.ballots
   for insert to anon, authenticated
-  with check (
-    exists (
-      select 1 from public.allowlist a
-      where lower(a.email) = lower(ballots.email)
-    )
-  );
+  with check (public.is_allowlisted(email));
+
+grant insert on public.ballots to anon, authenticated;
 
 -- Has this email already sealed?
 create or replace function public.has_ballot(p_email text)

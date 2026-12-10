@@ -113,6 +113,8 @@ const FOY = {
 
 const STORAGE_KEY = "foy-ceremony-v10";
 const TERMS_KEY = "foy-terms-v5";
+/** Official crowns unlock (Asia/Kuala_Lumpur), matches get_reveal in schema.sql */
+const REVEAL_DATE = "2026-12-27";
 
 const state = {
   voter: null,
@@ -154,6 +156,32 @@ const els = {
 };
 
 let revealTimer = null;
+
+function todayInKualaLumpur() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kuala_Lumpur",
+  }).format(new Date());
+}
+
+function isRevealUnlocked() {
+  return todayInKualaLumpur() >= REVEAL_DATE;
+}
+
+function syncRevealVisibility() {
+  const unlocked = isRevealUnlocked();
+  document.body.classList.toggle("is-reveal-day", unlocked);
+
+  const results = document.getElementById("results");
+  if (results) results.hidden = !unlocked;
+
+  document.querySelectorAll(".finale-results-link, [data-reveal-link]").forEach((el) => {
+    el.hidden = !unlocked;
+  });
+
+  if (!unlocked && window.location.hash === "#results") {
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+  }
+}
 
 function initials(name) {
   return name.slice(0, 2).toUpperCase();
@@ -558,13 +586,13 @@ function renderDone() {
   els.ceremony.dataset.mode = state.submitted ? "locked" : "ready";
   els.ceremony.style.setProperty("--stage-accent", "#e8b84a");
 
-  const steps = ceremonySteps();
+  const steps = ceremonySteps().filter((award) => !award.isFoy);
   const foyFriend = friendByName(state.votes[FOY.id]);
   const reel = steps
     .map((award, i) => {
       const friend = FRIENDS.find((f) => f.name === state.votes[award.id]);
       return `
-        <li class="reel-item${award.isFoy ? " is-foy" : ""}" style="animation-delay: ${i * 0.06}s">
+        <li class="reel-item" style="animation-delay: ${i * 0.06}s">
           <span class="reel-award">${award.title}</span>
           <span class="reel-winner">
             ${
@@ -597,7 +625,7 @@ function renderDone() {
     : "";
 
   els.stage.innerHTML = `
-    <div class="stage-panel stage-enter stage-finale-panel done-layout${foyFriend ? " has-foy" : ""}">
+    <div class="stage-panel stage-enter stage-finale-panel done-layout">
       <div class="done-main">
         <p class="stage-kicker">${state.submitted ? "Ballot sealed" : "Curtain call"}</p>
         <h2 class="stage-title">${state.submitted ? `Locked · ${state.voter}` : "Your night of truth"}</h2>
@@ -609,19 +637,25 @@ function renderDone() {
           }
         </p>
         <p class="stage-seal-status" id="seal-status" hidden></p>
-        <ol class="trophy-reel">${reel}</ol>
+        <div class="done-split${foyFriend ? " has-foy" : ""}">
+          <ol class="trophy-reel">${reel}</ol>
+          ${foyPortrait}
+        </div>
         ${
           state.submitted
-            ? `<div class="stage-nav stage-nav-row">
-                <a class="btn stage-cta" href="#results">See the reveal →</a>
-              </div>`
+            ? isRevealUnlocked()
+              ? `<div class="stage-nav stage-nav-row">
+                  <a class="btn stage-cta" href="#results" data-reveal-link>See the reveal →</a>
+                </div>`
+              : `<div class="stage-nav stage-nav-row">
+                  <p class="announce-chip">Reveal unlocks 27 December</p>
+                </div>`
             : `<div class="stage-nav stage-nav-row">
                 <button type="button" class="btn btn-ghost" data-action="back">← Edit last</button>
                 <button type="button" class="btn stage-cta" data-action="submit">Seal the ballot</button>
               </div>`
         }
       </div>
-      ${foyPortrait}
     </div>
   `;
 }
@@ -729,6 +763,12 @@ function renderResultsWinners(payload) {
 async function loadResultsPanel() {
   const panel = document.getElementById("results-panel");
   if (!panel) return;
+
+  syncRevealVisibility();
+  if (!isRevealUnlocked()) {
+    panel.innerHTML = "";
+    return;
+  }
 
   if (!window.FoyApi?.isConfigured()) {
     panel.innerHTML = `
@@ -1078,10 +1118,11 @@ async function unlockApp() {
   state.ceremonyOpen = false;
   saveState();
   syncCeremonyLock();
+  syncRevealVisibility();
   renderCeremony();
   loadResultsPanel();
 
-  if (window.location.hash && window.location.hash !== "#results") {
+  if (window.location.hash && !(isRevealUnlocked() && window.location.hash === "#results")) {
     history.replaceState(null, "", window.location.pathname + window.location.search);
   }
   window.scrollTo(0, 0);
@@ -1113,9 +1154,10 @@ async function initGate() {
     state.ceremonyOpen = false;
     saveState();
     syncCeremonyLock();
+    syncRevealVisibility();
     renderCeremony();
     loadResultsPanel();
-    if (window.location.hash && window.location.hash !== "#results") {
+    if (window.location.hash && !(isRevealUnlocked() && window.location.hash === "#results")) {
       history.replaceState(null, "", window.location.pathname + window.location.search);
     }
     window.scrollTo(0, 0);
@@ -1211,7 +1253,15 @@ function initHeroType() {
 }
 initHeroType();
 
+syncRevealVisibility();
+
 window.addEventListener("hashchange", () => {
+  if (!isRevealUnlocked()) {
+    if (window.location.hash === "#results") {
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+    return;
+  }
   if (window.location.hash === "#results") loadResultsPanel();
 });
 
