@@ -1039,7 +1039,12 @@ function showCrownCurtain() {
   setCrownView("curtain");
   if (!reel) return;
 
-  reel.innerHTML = crownQueue
+  const curtainOrder = [
+    ...crownQueue.filter((award) => award.isFoy),
+    ...crownQueue.filter((award) => !award.isFoy),
+  ];
+
+  reel.innerHTML = curtainOrder
     .map((award) => {
       const entry = winnerEntry(award.id);
       const leaders = entry?.leaders || [];
@@ -1047,7 +1052,7 @@ function showCrownCurtain() {
       const friend = leaders.length === 1 ? friendByName(leaders[0].name) : null;
       return `
         <li class="crown-curtain-item${award.isFoy ? " is-foy" : ""}">
-          <span class="crown-curtain-award">${award.title}</span>
+          <span class="crown-curtain-award">${award.isFoy ? "Friend of the Year" : award.title}</span>
           <span class="crown-curtain-winner">
             ${
               friend?.photo
@@ -1475,10 +1480,19 @@ function showGateStep2() {
   showGatePanel("terms2");
 }
 
-async function unlockApp() {
-  document.body.classList.remove("is-locked");
-  els.gate.hidden = true;
-  els.app.removeAttribute("inert");
+function jumpToHeroLanding() {
+  const hash = window.location.hash;
+  if (hash === "#results") {
+    if (!canAccessReveal()) {
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+  } else if (hash) {
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+  }
+  window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+}
+
+async function prepareAppSession() {
   hideReveal();
   // New land = new random award order (unless mid-ballot).
   if (!hasVoteProgress()) reshuffleAwards();
@@ -1493,8 +1507,24 @@ async function unlockApp() {
   syncCeremonyLock();
   syncRevealVisibility();
   renderCeremony();
-  syncRevealPageFromHash();
-  window.scrollTo(0, 0);
+  jumpToHeroLanding();
+}
+
+function revealAppShell() {
+  jumpToHeroLanding();
+  document.body.classList.remove("is-locked");
+  els.gate.hidden = true;
+  els.app.removeAttribute("inert");
+  requestAnimationFrame(() => {
+    jumpToHeroLanding();
+    syncRevealPageFromHash();
+  });
+}
+
+async function unlockApp() {
+  // Stay locked until session is ready so we don't flash the vote section.
+  await prepareAppSession();
+  revealAppShell();
 }
 
 function sessionReady() {
@@ -1509,24 +1539,11 @@ document.addEventListener("click", (e) => {
 
 async function initGate() {
   if (sessionReady()) {
-    document.body.classList.remove("is-locked");
+    document.body.classList.add("is-locked");
     els.gate.hidden = true;
-    els.app.removeAttribute("inert");
-    hideReveal();
-    if (!hasVoteProgress()) reshuffleAwards();
-    else ensureAwardOrder();
-    await syncRemoteBallot();
-    syncStepFromVotes();
-    if (state.submitted) state.step = doneStep();
-    if (state.step < 1) state.step = 1;
-    // Keep votes, but always seal until they click open.
-    state.ceremonyOpen = false;
-    saveState();
-    syncCeremonyLock();
-    syncRevealVisibility();
-    renderCeremony();
-    syncRevealPageFromHash();
-    window.scrollTo(0, 0);
+    els.app.setAttribute("inert", "");
+    await prepareAppSession();
+    revealAppShell();
     return;
   }
 
