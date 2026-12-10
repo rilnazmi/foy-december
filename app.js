@@ -114,8 +114,8 @@ const FOY = {
 const STORAGE_KEY = "foy-ceremony-v10";
 const TERMS_KEY = "foy-terms-v5";
 /** Official crowns unlock (Asia/Kuala_Lumpur), matches get_reveal in schema.sql */
-const REVEAL_DATE = "2026-12-11";
-const REVEAL_AT_MS = Date.parse("2026-12-11T00:00:00+08:00");
+const REVEAL_DATE = "2026-12-27";
+const REVEAL_AT_MS = Date.parse("2026-12-27T00:00:00+08:00");
 
 const state = {
   voter: null,

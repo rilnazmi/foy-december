@@ -89,7 +89,7 @@ $$;
 revoke all on function public.has_ballot(text) from public;
 grant execute on function public.has_ballot(text) to anon, authenticated;
 
--- Reveal status + tallies (TEMP unlock for testing: 11 Dec 2026 MYT)
+-- Reveal status + tallies (locked until 27 Dec 2026 MYT)
 create or replace function public.get_reveal()
 returns json
 language plpgsql
@@ -102,7 +102,7 @@ declare
   winners json;
 begin
   unlocked := (
-    (timezone('Asia/Kuala_Lumpur', now()))::date >= date '2026-12-11'
+    (timezone('Asia/Kuala_Lumpur', now()))::date >= date '2026-12-27'
   );
 
   select count(*)::int into ballot_count from public.ballots;
@@ -110,7 +110,7 @@ begin
   if not unlocked then
     return json_build_object(
       'unlocked', false,
-      'reveal_at', '2026-12-11T00:00:00+08:00',
+      'reveal_at', '2026-12-27T00:00:00+08:00',
       'ballot_count', ballot_count,
       'winners', null
     );
@@ -162,7 +162,7 @@ begin
 
   return json_build_object(
     'unlocked', true,
-    'reveal_at', '2026-12-11T00:00:00+08:00',
+    'reveal_at', '2026-12-27T00:00:00+08:00',
     'ballot_count', ballot_count,
     'winners', winners
   );
