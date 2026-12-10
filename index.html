@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FOY — Friend of the Year</title>
+  <meta name="description" content="Ten friends. Fourteen awards. One Friend of the Year dinner on the house." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500;6..96,700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600&family=Great+Vibes&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="is-locked">
+  <div class="grain" aria-hidden="true"></div>
+
+  <div class="gate" id="gate" role="dialog" aria-modal="true" aria-labelledby="gate-email-title" data-step="email">
+    <div class="slide-atmosphere" aria-hidden="true">
+      <div class="spot spot-a"></div>
+      <div class="spot spot-b"></div>
+      <div class="spot spot-c"></div>
+    </div>
+
+    <div class="gate-panel" id="gate-step-email">
+      <h1 id="gate-email-title">Who tf are you?</h1>
+      <p class="gate-lede">Enter the email tied to your name in the circle. We’ll lock your ballot to you.</p>
+
+      <label class="email-field" for="gate-email">
+        <span class="email-label">Email</span>
+        <input
+          type="email"
+          id="gate-email"
+          name="email"
+          autocomplete="email"
+          placeholder="you@email.com"
+          required
+        />
+      </label>
+      <p class="gate-error" id="gate-email-error" hidden>That email isn’t in the circle.</p>
+
+      <button type="button" class="btn gate-cta" id="gate-email-continue" disabled>
+        Continue
+      </button>
+      <p class="gate-hint" id="gate-email-hint">Use your mapped circle email.</p>
+    </div>
+
+    <div class="gate-panel" id="gate-step-1" hidden>
+      <p class="slide-year">Before you enter · Terms 1 / 2</p>
+      <h1 id="gate-title">Terms of the circle</h1>
+      <p class="gate-lede">Welcome, <span id="gate-voter-name">friend</span>. Agree to both. No exceptions.</p>
+
+      <label class="term">
+        <input type="checkbox" id="term-alone" />
+        <span class="term-box" aria-hidden="true"></span>
+        <span class="term-copy">
+          <strong>I am alone, and FOY stays offline.</strong>
+          Nobody else can see this screen — no peeking, no shoulder surfing, no “just watching.”
+          Don’t talk about FOY with anyone in the circle, and don’t post anything about this page
+          on social media — not votes, not screenshots, not jokes, not “guess who.” Nothing.
+        </span>
+      </label>
+
+      <label class="term">
+        <input type="checkbox" id="term-chipin" />
+        <span class="term-box" aria-hidden="true"></span>
+        <span class="term-copy">
+          <strong>I agree to chip in for the FOY winner’s dinner.</strong>
+          If someone else wins Friend of the Year, I pay my share. No IOUs. No “next time.”
+        </span>
+      </label>
+
+      <button type="button" class="btn gate-cta" id="gate-enter" disabled>
+        Enter FOY
+      </button>
+      <p class="gate-hint" id="gate-hint">Check both boxes to continue.</p>
+    </div>
+
+    <div class="gate-panel" id="gate-step-2" hidden>
+      <p class="slide-year">One more time · Terms 2 / 2</p>
+      <h1 id="gate-title-2">Confirm the dinner</h1>
+      <p class="gate-lede">Say it again. FOY eats free — the rest of the circle pays.</p>
+
+      <label class="term term-confirm">
+        <input type="checkbox" id="term-chipin-again" />
+        <span class="term-box" aria-hidden="true"></span>
+        <span class="term-copy">
+          <strong>I confirm again — I will chip in for dinner.</strong>
+          Same promise, second time. When FOY is crowned, I still put money toward their meal.
+        </span>
+      </label>
+
+      <button type="button" class="btn gate-cta" id="gate-confirm" disabled>
+        Confirm &amp; enter FOY
+      </button>
+      <p class="gate-hint" id="gate-hint-2">Check the box to unlock the page.</p>
+    </div>
+  </div>
+
+  <main id="app" inert>
+    <section class="slide hero" id="top">
+      <div class="slide-atmosphere" aria-hidden="true">
+        <div class="spot spot-a"></div>
+        <div class="spot spot-b"></div>
+        <div class="spot spot-c"></div>
+      </div>
+      <div class="hero-stage">
+        <p class="brand-mark">FOY</p>
+        <div class="hero-copy">
+          <h1>This is how the year ends.</h1>
+          <p class="hero-year-mark">2026</p>
+        </div>
+      </div>
+      <div class="hero-cta">
+        <a class="btn" href="#ceremony">Start your Wrapped</a>
+      </div>
+    </section>
+
+    <section class="ceremony is-sealed" id="ceremony" data-mode="award">
+      <div class="ceremony-atmosphere" aria-hidden="true">
+        <div class="spot spot-a"></div>
+        <div class="spot spot-b"></div>
+        <div class="spot spot-c"></div>
+      </div>
+
+      <div class="ceremony-lock" id="ceremony-lock">
+        <div class="ceremony-lock-panel">
+          <p class="slide-year">Voting vault</p>
+          <h2 class="ceremony-lock-title">Ballots stay sealed</h2>
+          <p class="ceremony-lock-copy">
+            Scroll can’t peek. Hit the button when you’re ready to crown the circle.
+          </p>
+          <ol class="vault-steps">
+            <li class="vault-step">
+              <span class="vault-step-num">1</span>
+              <span class="vault-step-text">Crown all 14 awards — one pick each, no self-votes.</span>
+            </li>
+            <li class="vault-step">
+              <span class="vault-step-num">2</span>
+              <span class="vault-step-text">Review your roast, then cast Friend of the Year.</span>
+            </li>
+            <li class="vault-step">
+              <span class="vault-step-num">3</span>
+              <span class="vault-step-text">Seal the ballot. Winners drop 27 December.</span>
+            </li>
+          </ol>
+          <button type="button" class="btn" data-open-ceremony>Open the ceremony</button>
+        </div>
+      </div>
+
+      <div class="ceremony-content" id="ceremony-content" inert>
+        <div class="ceremony-rail">
+          <div class="rail-meta">
+            <span class="rail-brand">FOY Ceremony</span>
+            <span class="rail-voter" id="rail-voter">Guest</span>
+          </div>
+          <div class="rail-dots" id="rail-dots" aria-hidden="true"></div>
+        </div>
+
+        <div class="stage" id="stage" aria-live="polite">
+          <!-- filled by JS -->
+        </div>
+
+        <div class="reveal" id="reveal" hidden>
+          <p class="reveal-kicker">And the award goes to</p>
+          <div class="reveal-photo-wrap">
+            <img class="reveal-photo" id="reveal-photo" src="" alt="" />
+          </div>
+          <p class="reveal-name" id="reveal-name"></p>
+          <p class="reveal-award" id="reveal-award"></p>
+          <p class="reveal-skip">Tap to continue</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide finale" id="finale">
+      <div class="slide-atmosphere finale-atmosphere" aria-hidden="true">
+        <div class="spot spot-a"></div>
+        <div class="spot spot-b"></div>
+        <div class="spot spot-c"></div>
+      </div>
+      <div class="slide-inner finale-inner">
+        <p class="slide-year">The grand prize</p>
+        <h2 class="finale-title">Friend of the Year</h2>
+        <p class="finale-copy">
+          Kawan yang susah nak buang. Padahal banyak reason.
+        </p>
+        <p class="announce-chip">Official reveal · 27 December</p>
+        <div class="prize-card">
+          <p class="prize-label">They eat free</p>
+          <p class="prize-title">Dinner on the crew</p>
+          <p class="prize-detail">
+            Vote now. Winners drop on 27 December. All ten chip in — FOY eats free.
+            No IOUs. No “next time.”
+          </p>
+        </div>
+        <a class="btn" href="#ceremony">Back to voting</a>
+        <a class="btn btn-ghost finale-results-link" href="#results">See results</a>
+      </div>
+    </section>
+
+    <section class="slide results" id="results">
+      <div class="slide-atmosphere finale-atmosphere" aria-hidden="true">
+        <div class="spot spot-a"></div>
+        <div class="spot spot-b"></div>
+        <div class="spot spot-c"></div>
+      </div>
+      <div class="slide-inner results-inner">
+        <p class="slide-year">Circle verdict</p>
+        <h2 class="finale-title">The reveal</h2>
+        <div id="results-panel" class="results-panel" aria-live="polite">
+          <p class="results-loading">Checking the vault…</p>
+        </div>
+        <a class="btn" href="#ceremony">Back to voting</a>
+      </div>
+    </section>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="supabase-client.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
